@@ -10,6 +10,7 @@ defaults = require('defaults')
 texts = require('texts')
 config = require('config')
 api = require('api')
+AsyncHTTPS = require("async_https")
 
 local status = { "0000002e,00000120,00000000,0000000a", "0000002d,00000120,00000000,00000000", "0000002f,00000120,00000000,00000000", "00000031,00000120,00000000,00000000",
     "0000002f,00000120,00000000,00000003","00000031,00000120,00000000,00000003", "0000002e,00000121,00000001,0000000a", "0000002d,00000121,00000001,00000001",
@@ -37,7 +38,7 @@ windower.register_event('chat message', function(message, player, mode, is_gm)
         if settings.send then
             local index = string.sub(message, 18, 52)
             if locate(status, index) then
-                api.post_di_location(windower.ffxi.get_player().name, windower.ffxi.get_info().server, index)
+                api.post_di_location(windower.ffxi.get_player().name, windower.ffxi.get_info().server, index, AsyncHTTPS)
             end
         end
     end
@@ -63,6 +64,10 @@ windower.register_event('incoming chunk', function(id, original, modified, injec
         local timer = os.time() - location_timestamp
         di_box.di_timer = box_time(timer)
     end
+end)
+
+windower.register_event('prerender', function()
+    AsyncHTTPS.update()
 end)
 
 windower.register_event('addon command', function(command, ...)
@@ -130,7 +135,7 @@ function login()
         windower.send_command('lua unload whereisdi')
         return
     end
-    api.login(windower.ffxi.get_player().name, server_id, res.servers[server_id].name)
+    api.login(windower.ffxi.get_player().name, server_id, res.servers[server_id].name, AsyncHTTPS)
 end
 
 function set_timestamp()
