@@ -25,13 +25,13 @@ local function dump(o)
 
 local M = { }
 
-function M.login(player, server_id, server_name)
+function M.login(player, server_id, server_name, async_https)
     local user = sha.sha256(player.."@"..server_name)
     local player_hash = string.sub(user, 1, 42)
     local token = sha.sha256(user)
     local body = '{"first_name":"Player '..player_hash..'", "server":"'..server_id..'", "email":"'..user..'", "token":"'..token..'", "role":"8a1a1e19-4eb4-4779-8c1a-4024f40ed4b4"}'
     
-    post(user_endpoint, "", body)
+    post(user_endpoint, "", body, async_https)
 end
 
 function M.get_di_location(server)
@@ -92,14 +92,14 @@ function M.get_mireu(server)
     return message;
 end
 
-function M.post_di_location(player, server, location)
+function M.post_di_location(player, server, location, async_https)
     local user = sha.sha256(player.."@"..res.servers[server].name)
     local player_hash = string.sub(user, 1, 42)
     local token = sha.sha256(user)
     location = location:gsub("%W","")
     local body = '{"player":"Player '..player_hash..'", "server":"'..server..'", "location":"'..location..'"}'
 
-    post(location_endpoint, token, body)
+    post(location_endpoint, token, body, async_https)
 end
 
 -- API Functions
@@ -109,37 +109,36 @@ function get(url)
     return code, body    
 end
 
-function post(endpoint, token, body)
-    local response_body = {}
-
+function post(endpoint, token, body, async_https)
     if debug then
         log("Body: "..body)
     end
 
     endpoint_header = {
-        ["user-agent"] = "whereisdi/".._addon.version,
-        ["content-type"] = "application/json",
-        ["content-length"] = tostring(body:len()),
+        ["User-Agent"] = "whereisdi/".._addon.version,
+        ["Content-Type"] = "application/json",
+        ["Content-Length"] = tostring(body:len()),
     };
 
     if token ~= nil then
-        endpoint_header["authorization"] = "Bearer "..token
+        endpoint_header["Authorization"] = "Bearer "..token
     end
 
-    local res, code, response_headers = https.request{
-        url = endpoint;
+    local res, code, response_headers = async_https.request(endpoint,
+    {
         method = "POST";
         headers = endpoint_header;
-        source = ltn12.source.string(body);
-        sink = ltn12.sink.table(response_body);
-    }
-
-    if debug then
-        log("Code: "..code)
-        log("Response: "..dump(response_body))
-    end
-
-    return code, response_body
+        body = body;
+        on_success = function(status, headers, body)
+            if debug then
+                log("Status: "..status)
+                log("Response Body: "..body)
+            end
+        end,
+        on_error = function(err)
+            log("Request failed:", err)
+        end,        
+    })
 end
 
 function convert_to_timestamp(date)
